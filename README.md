@@ -121,7 +121,7 @@ Typical flow:
 1. `/design-tests DEMO-10` — reads the story and its risks, asks clarifying questions, proposes numbered tests classified Formal/Informal and Automated/Manual, a coverage matrix, Jira Test drafts, and an automation handoff.
 2. `/generate-tests <handoff or description>` — analyses existing features, steps, and Page Objects, proposes scenarios for review, and only after approval writes the feature, Page Object, and step code, checked against a quality checklist. Locators are confirmed on the live page with the Playwright MCP server.
 3. The user runs the tests and commits; the agent proposes the commit message.
-4. When CI fails, the agent reads the run with the GitHub CLI, separates test problems from application problems, and, if it is an application problem, drafts the defect (`/defect`) or bug (`/bug`) ready to paste into Jira.
+4. When CI fails, the agent triages the run (`/triage <run-id>`): it reads the run with the GitHub CLI, separates test problems from application problems, and, if it is an application problem, drafts the defect (`/defect`) or bug (`/bug`) ready to paste into Jira. Page Object drift is caught before CI by `/audit-locators`, which verifies every locator against the live pages with the Playwright MCP server.
 
 Principles enforced across the guidance: proposal before generation, never invent behavior, data, locators, or Jira keys, mark AI-inferred content as `[AI GENERATED]`, and keep each rule in one place.
 

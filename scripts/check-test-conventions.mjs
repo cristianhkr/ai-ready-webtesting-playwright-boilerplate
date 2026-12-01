@@ -52,6 +52,7 @@ const readLines = (file) => readFileSync(path.join(ROOT, file), 'utf8').split('\
 function checkFeatureFiles() {
   const files = listFiles('tests/acceptance/features', '.feature');
   const formalPrefixes = new Map();
+  const scenarios = [];
 
   for (const file of files) {
     const lines = readLines(file);
@@ -67,6 +68,7 @@ function checkFeatureFiles() {
     }
 
     let pendingTags = [];
+    let current = null;
     lines.forEach((line, index) => {
       const tagMatch = line.match(/^\s*(@[\w-]+(?:\s+@[\w-]+)*)\s*$/);
       if (tagMatch) {
@@ -75,37 +77,54 @@ function checkFeatureFiles() {
       }
 
       const scenarioMatch = line.match(/^\s*(Scenario(?: Outline)?):\s*(.+?)\s*$/);
-      if (!scenarioMatch) {
+      if (scenarioMatch) {
+        if (current) {
+          scenarios.push(current);
+        }
+        current = { file, line: index + 1, kind: scenarioMatch[1], name: scenarioMatch[2], tags: pendingTags, body: [] };
+        pendingTags = [];
         return;
       }
 
-      const [, kind, name] = scenarioMatch;
-      const tags = pendingTags;
-      pendingTags = [];
-      const hasFormalTag = tags.includes('@formal');
-      const formalPrefixMatch = name.match(/^DEMO\d+_/);
-
-      if (kind === 'Scenario Outline' && (hasFormalTag || formalPrefixMatch)) {
-        report(file, index + 1, 'a formal test must be automated by exactly one scenario, never a Scenario Outline');
-      }
-
-      if (hasFormalTag && !formalPrefixMatch) {
-        report(file, index + 1, 'a @formal scenario must be named DEMO<ID>_<Jira Test title with underscores>');
-      }
-
-      if (formalPrefixMatch && !hasFormalTag) {
-        report(file, index + 1, 'a scenario named DEMO<ID>_ carries the formal automation of a Jira Test and must be tagged @formal');
-      }
-
-      if (formalPrefixMatch) {
-        const prefix = formalPrefixMatch[0];
-        if (formalPrefixes.has(prefix)) {
-          report(file, index + 1, `scenario prefix ${prefix} is already used in ${formalPrefixes.get(prefix)} (one Jira Test = one scenario)`);
-        } else {
-          formalPrefixes.set(prefix, file);
-        }
+      if (current) {
+        current.body.push(line);
       }
     });
+    if (current) {
+      scenarios.push(current);
+    }
+  }
+
+  for (const scenario of scenarios) {
+    const { file, line, kind, name, tags, body } = scenario;
+    const hasFormalTag = tags.includes('@formal');
+    const formalPrefixMatch = name.match(/^DEMO\d+_/);
+    const isFormal = hasFormalTag || Boolean(formalPrefixMatch);
+
+    if (kind === 'Scenario Outline' && isFormal) {
+      report(file, line, 'a formal test must be automated by exactly one scenario, never a Scenario Outline');
+    }
+
+    if (hasFormalTag && !formalPrefixMatch) {
+      report(file, line, 'a @formal scenario must be named DEMO<ID>_<Jira Test title with underscores>');
+    }
+
+    if (formalPrefixMatch && !hasFormalTag) {
+      report(file, line, 'a scenario named DEMO<ID>_ carries the formal automation of a Jira Test and must be tagged @formal');
+    }
+
+    if (formalPrefixMatch) {
+      const prefix = formalPrefixMatch[0];
+      if (formalPrefixes.has(prefix)) {
+        report(file, line, `scenario prefix ${prefix} is already used in ${formalPrefixes.get(prefix)} (one Jira Test = one scenario)`);
+      } else {
+        formalPrefixes.set(prefix, file);
+      }
+    }
+
+    if (isFormal && !body.some((bodyLine) => /User captures screenshot evidence/.test(bodyLine))) {
+      report(file, line, 'formal scenarios must capture screenshot evidence at key verification points (missing "User captures screenshot evidence" step)');
+    }
   }
 
   return files.length;
@@ -118,6 +137,7 @@ function checkFeatureFiles() {
 function checkProhibitedPatterns(files) {
   for (const file of files) {
     const isPageObject = file.includes('page-objects');
+    const isStepDefinition = file.includes('step_definitions');
     readLines(file).forEach((line, index) => {
       if (/page\.waitForTimeout\(/.test(line)) {
         report(file, index + 1, 'fixed sleeps (page.waitForTimeout) are prohibited; rely on auto-waiting and web-first assertions');
@@ -129,6 +149,10 @@ function checkProhibitedPatterns(files) {
 
       if (/@cucumber\/cucumber/.test(line) && /(import|require)/.test(line)) {
         report(file, index + 1, 'bindings must be imported from tests/support/bdd, never from @cucumber/cucumber');
+      }
+
+      if (isStepDefinition && /page\.(locator|goto)\s*\(|page\.getBy[A-Za-z]+\s*\(/.test(line)) {
+        report(file, index + 1, 'inline selectors are prohibited in steps; delegate UI access to Page Objects');
       }
 
       if (isPageObject && /expect\s*\(/.test(line)) {
@@ -169,10 +193,35 @@ function checkThenStepsAssert(files) {
   }
 }
 
+// ---------------------------------------------------------------------------
+// One step definition per step text (test-conventions.md section 8)
+// ---------------------------------------------------------------------------
+
+function checkDuplicateStepRegistrations(files) {
+  const registered = new Map();
+
+  for (const file of files) {
+    readLines(file).forEach((line, index) => {
+      const registration = line.match(/\b(Given|When|Then)\s*\(\s*'([^']+)'/);
+      if (!registration) {
+        return;
+      }
+
+      const stepText = registration[2];
+      if (registered.has(stepText)) {
+        report(file, index + 1, `step '${stepText}' is already registered in ${registered.get(stepText)} (duplicate step definitions are prohibited)`);
+      } else {
+        registered.set(stepText, `${file}:${index + 1}`);
+      }
+    });
+  }
+}
+
 const featureCount = checkFeatureFiles();
 const codeFiles = listFiles('tests', '.ts');
 checkProhibitedPatterns(codeFiles);
 checkThenStepsAssert(codeFiles);
+checkDuplicateStepRegistrations(codeFiles.filter((file) => file.includes('step_definitions') || file.includes('support')));
 
 if (violations.length > 0) {
   console.error(`check-test-conventions: ${violations.length} violation(s)`);

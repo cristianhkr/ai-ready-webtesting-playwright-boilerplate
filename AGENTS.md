@@ -31,6 +31,8 @@ Never invent behavior, business rules, data, locators, Jira keys, or root causes
 | --- | --- | --- |
 | Design tests from a Jira story and its risks | `test-design` | `/design-tests <STORY-KEY>` |
 | Propose and generate Cucumber + Playwright tests in this repo | `e2e-test-generation` | `/generate-tests <input>` |
+| Triage a failed or flaky CI run and classify its failures | `ci-triage` | `/triage <run-id>` |
+| Audit Page Object locators against the live apps | `locator-audit` | `/audit-locators [app]` |
 | Draft a defect found before production | `jira-defect` | `/defect <STORY-KEY> <description>` |
 | Draft a bug found in production | `jira-bug` | `/bug <description>` |
 
