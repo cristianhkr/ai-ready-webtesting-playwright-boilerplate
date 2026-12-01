@@ -1,0 +1,25 @@
+# CI: GitHub Actions
+
+- Pipeline: `.github/workflows/e2e.yml`, workflow **E2E acceptance tests**. Triggers: push to `main`, pull requests, a weekday schedule, and manual runs (`workflow_dispatch`, optional `grep` input with a tag expression such as `@smoke`).
+- Job `test`: installs dependencies and Chromium, runs `npm run typecheck` and `npm run test:acceptance`, uploads the artifacts `playwright-html-report` and `allure-results`, and fails at the end if any test failed (reports are uploaded either way).
+- Job `allure-report` (only on `main`, never on pull requests): restores the Allure history from the published site, generates the report, and deploys it to GitHub Pages. The URL is shown in the run summary (environment `github-pages`).
+- CI retries a failed test once (`retries: 1` in `playwright.config.ts`); a test that passes on retry is reported as flaky.
+
+## Reading results (read-only)
+
+The agent reads CI with the GitHub CLI (`gh`), already authenticated by the user. Never re-run, cancel, trigger, or reconfigure workflows, and never read or change secrets or variables; `opencode.json` denies those commands.
+
+| Need | Command |
+| --- | --- |
+| Latest runs | `gh run list --workflow e2e.yml --limit 10` |
+| Summary of a run (jobs, steps, result) | `gh run view <run-id>` |
+| Log of the failed steps only (start here) | `gh run view <run-id> --log-failed` |
+| Download the Playwright HTML report | `gh run download <run-id> -n playwright-html-report -D <temp dir>` |
+| Download the raw Allure results | `gh run download <run-id> -n allure-results -D <temp dir>` |
+
+Always state which run id, branch, and commit you read, and its result. Download artifacts to a temporary folder, never into the repository. Filter logs instead of loading them whole.
+
+## Interpreting failures
+
+- A failing test is not automatically a defect. Tell apart a problem of the test (locator, data, timing, outdated expectation, the third-party site changed) from a problem of the application, reading the step definitions and Page Objects of this repository and, if needed, inspecting the live page with the `playwright` MCP server. Say which one it is and on what evidence; if it is unclear, say so and ask.
+- Failures that repeat across runs and failures sharing the same error usually have a common cause; group them.

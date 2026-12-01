@@ -1,0 +1,53 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "permissions": [
+    { "action": "shell", "resource": "git push*", "effect": "deny" },
+    { "action": "shell", "resource": "git * push*", "effect": "deny" },
+    { "action": "shell", "resource": "npm run test*", "effect": "ask" },
+    { "action": "shell", "resource": "npx playwright test*", "effect": "ask" },
+    { "action": "shell", "resource": "gh run rerun*", "effect": "deny" },
+    { "action": "shell", "resource": "gh run cancel*", "effect": "deny" },
+    { "action": "shell", "resource": "gh run delete*", "effect": "deny" },
+    { "action": "shell", "resource": "gh workflow run*", "effect": "deny" },
+    { "action": "shell", "resource": "gh workflow enable*", "effect": "deny" },
+    { "action": "shell", "resource": "gh workflow disable*", "effect": "deny" },
+    { "action": "shell", "resource": "gh secret*", "effect": "deny" },
+    { "action": "shell", "resource": "gh variable*", "effect": "deny" },
+    { "action": "shell", "resource": "gh pr merge*", "effect": "deny" },
+    { "action": "shell", "resource": "gh release*", "effect": "deny" },
+    { "action": "shell", "resource": "gh api*", "effect": "deny" },
+    { "action": "shell", "resource": "*JIRA_PERSONAL_TOKEN*", "effect": "deny" },
+    { "action": "shell", "resource": "*GetEnvironmentVariables*", "effect": "deny" },
+    { "action": "shell", "resource": "*env:", "effect": "deny" },
+    { "action": "shell", "resource": "*env:\\*", "effect": "deny" },
+    { "action": "shell", "resource": "* env", "effect": "deny" },
+    { "action": "shell", "resource": "set", "effect": "deny" }
+  ],
+  "instructions": [
+    ".opencode/instructions/app-domain.md",
+    ".opencode/instructions/qa-process.md",
+    ".opencode/instructions/jira.md",
+    ".opencode/instructions/ci.md",
+    ".opencode/instructions/test-conventions.md"
+  ],
+  "mcp": {
+    "servers": {
+      "playwright": {
+        "type": "local",
+        "command": ["npx", "-y", "@playwright/mcp@latest", "--headless", "--isolated"]
+      },
+      "jira": {
+        "type": "local",
+        "command": ["uvx", "mcp-atlassian", "--read-only"],
+        "disabled": true,
+        "timeout": { "startup": 90000 },
+        "environment": {
+          "JIRA_URL": "{env:JIRA_URL}",
+          "JIRA_PERSONAL_TOKEN": "{env:JIRA_PERSONAL_TOKEN}",
+          "JIRA_PROJECTS_FILTER": "DEMO",
+          "READ_ONLY_MODE": "true"
+        }
+      }
+    }
+  }
+}

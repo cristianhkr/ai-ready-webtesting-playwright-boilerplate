@@ -1,0 +1,34 @@
+{
+  "name": "playwright-bdd-showcase",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Showcase of an AI-assisted E2E test repository with Playwright, Cucumber (playwright-bdd), TypeScript, Allure, and GitHub Actions.",
+  "scripts": {
+    "delete-results": "rimraf test-results",
+    "bddgen": "bddgen",
+    "typecheck": "tsc --noEmit",
+    "test:acceptance": "playwright test",
+    "allure:generate": "allure generate test-results/reports/allure-results -o test-results/reports/allure-html --clean",
+    "allure:open": "allure open test-results/reports/allure-html"
+  },
+  "keywords": [
+    "playwright",
+    "playwright-bdd",
+    "cucumber",
+    "allure",
+    "e2e"
+  ],
+  "author": "",
+  "license": "MIT",
+  "devDependencies": {
+    "@playwright/test": "^1.58.0",
+    "@types/node": "^22.9.0",
+    "allure-commandline": "^2.29.0",
+    "allure-playwright": "^3.3.0",
+    "dotenv": "^17.2.1",
+    "playwright-bdd": "^9.2.1",
+    "rimraf": "^6.0.1",
+    "sharp": "^0.33.5",
+    "typescript": "^5.7.3"
+  }
+}
