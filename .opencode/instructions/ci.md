@@ -1,6 +1,6 @@
 # CI: GitHub Actions
 
-- Pipeline: `.github/workflows/e2e.yml`, workflow **E2E acceptance tests**. Triggers: push to `main`, pull requests, a weekday schedule, and manual runs (`workflow_dispatch`, optional `grep` input with a tag expression such as `@smoke`).
+- Pipeline: `.github/workflows/e2e.yml`, workflow **E2E acceptance tests**. Triggers: push to `main`, pull requests, a weekly schedule (Monday 06:00 UTC), and manual runs (`workflow_dispatch`, optional `grep` input with a tag expression such as `@smoke`).
 - Job `test`: installs dependencies and Chromium, runs `npm run typecheck` and `npm run test:acceptance`, uploads the artifacts `playwright-html-report` and `allure-results`, and fails at the end if any test failed (reports are uploaded either way).
 - Job `allure-report` (only on `main`, never on pull requests): restores the Allure history from the published site, generates the report, and deploys it to GitHub Pages. The URL is shown in the run summary (environment `github-pages`).
 - CI retries a failed test once (`retries: 1` in `playwright.config.ts`); a test that passes on retry is reported as flaky.

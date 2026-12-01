@@ -94,7 +94,7 @@ Failed scenarios keep a trace, a video, and a screenshot. Formal scenarios attac
 
 Workflow `.github/workflows/e2e.yml`:
 
-- **Triggers:** push to `main`, pull requests, weekdays at 06:00 UTC, and manual runs with an optional `grep` tag expression.
+- **Triggers:** push to `main`, pull requests, Mondays at 06:00 UTC (weekly schedule), and manual runs with an optional `grep` tag expression.
 - **Job `test`:** `npm ci`, Chromium install, type check, acceptance tests, upload of the Playwright HTML report and the Allure results. Reports are uploaded even when tests fail; the job fails at the end if any test failed.
 - **Job `allure-report`:** only on `main`. Restores the previous Allure history from GitHub Pages, generates the report with CI executor info, and deploys it.
 
