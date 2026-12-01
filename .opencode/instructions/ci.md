@@ -14,7 +14,7 @@ It runs an OpenCode agent (`opencode run --standalone`, model from the `DOCTOR_M
 - Classification `healed`: the workflow verifies the heal (`npm run check:conventions`, typecheck, and the full acceptance suite) and, only if green, commits to `heal/run-<id>` and opens a pull request for review. The PR body carries the diagnosis and `[AI GENERATED]` marks.
 - Behavior change, infrastructure, inconclusive, or a heal that fails verification: an issue labeled `test-doctor` with the diagnosis.
 
-Setup: the `ANTHROPIC_API_KEY` secret (or the key of whatever provider `DOCTOR_MODEL` points to). A pull request opened with the default `GITHUB_TOKEN` does not trigger its own CI run; the doctor's in-job verification is the gate, and the suite runs again after the merge.
+Setup: the `OPENCODE_API_KEY` secret, a personal API key from the OpenCode Console (Account > Personal API keys) covered by the OpenCode Go subscription, or the key of whatever provider `DOCTOR_MODEL` points to. A pull request opened with the default `GITHUB_TOKEN` does not trigger its own CI run; the doctor's in-job verification is the gate, and the suite runs again after the merge.
 
 ## Reading results (read-only)
 

@@ -63,11 +63,11 @@ jobs:
       - name: Triage and heal with the agent
         env:
           GH_TOKEN: ${{ github.token }}
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
         run: |
           npm install --global @opencode/cli
           opencode run --standalone --archived --auto \
-            --model "${{ vars.DOCTOR_MODEL || 'anthropic/claude-sonnet-5-5' }}" \
+            --model "${{ vars.DOCTOR_MODEL || 'opencode-go/glm-5.3' }}" \
             "The E2E acceptance workflow run $RUN_ID failed. Follow the ci-triage skill to triage it; gh is authenticated read-only through GH_TOKEN. If and only if every failure is locator drift on a live page, heal the Page Objects following the locator-audit skill: verify every replacement locator against the live page with the playwright MCP server before writing it, update app-reference.md when a UI text changed, never change expectations, scenario texts, or step wording, and never commit, push, or run the test suite. Whatever the outcome, write ./doctor-outcome.json following the contract in the ci-triage skill: classification healed, behavior-change, infrastructure, or inconclusive. With healed, include prTitle, prBody (markdown with the run link and [AI GENERATED] marks on inferred parts), and the changed files. Otherwise include issueTitle and issueBody with the full diagnosis, evidence, and [AI GENERATED] marks."
 
       - name: Read the doctor outcome
