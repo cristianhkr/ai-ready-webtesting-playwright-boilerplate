@@ -31,6 +31,7 @@ Jira keys such as `DEMO-101` are fictitious and only illustrate the traceability
 ```
 .
 ├── .github/workflows/e2e.yml          # CI: tests, artifacts, Allure on GitHub Pages
+├── .github/workflows/test-doctor.yml # Self-healing: agent triages failures, heals locators, opens PRs
 ├── .opencode/
 │   ├── instructions/                  # Always-loaded agent context and rules
 │   ├── context/app-reference.md       # On-demand reference (UI texts, locators)
@@ -101,6 +102,8 @@ Workflow `.github/workflows/e2e.yml`:
 - **Job `test`:** `npm ci`, Chromium install, type check, test-convention checks, acceptance tests, upload of the Playwright HTML report and the Allure results. Reports are uploaded even when tests fail; the job fails at the end if any test failed.
 - **Job `allure-report`:** only on `main`. Restores the previous Allure history from GitHub Pages, generates the report with CI executor info, and deploys it.
 
+Self-healing: the separate workflow **Test doctor** (`.github/workflows/test-doctor.yml`) runs when the suite fails on `main`. An OpenCode agent triages the run, heals Page Object locator drift verified against the live pages with the Playwright MCP server, and the workflow opens a pull request with the fix — after re-running the full verification on it. Behavior changes and infrastructure problems become issues labeled `test-doctor`. Setup: the `ANTHROPIC_API_KEY` secret (or the key of the provider behind the `DOCTOR_MODEL` repository variable).
+
 One-time setup in the GitHub repository: **Settings → Pages → Build and deployment → Source: GitHub Actions**. The report is then available at `https://<owner>.github.io/<repo>/`.
 
 ## 7. Working with the AI agent
@@ -121,7 +124,7 @@ Typical flow:
 1. `/design-tests DEMO-10` — reads the story and its risks, asks clarifying questions, proposes numbered tests classified Formal/Informal and Automated/Manual, a coverage matrix, Jira Test drafts, and an automation handoff.
 2. `/generate-tests <handoff or description>` — analyses existing features, steps, and Page Objects, proposes scenarios for review, and only after approval writes the feature, Page Object, and step code, checked against a quality checklist. Locators are confirmed on the live page with the Playwright MCP server.
 3. The user runs the tests and commits; the agent proposes the commit message.
-4. When CI fails, the agent triages the run (`/triage <run-id>`): it reads the run with the GitHub CLI, separates test problems from application problems, and, if it is an application problem, drafts the defect (`/defect`) or bug (`/bug`) ready to paste into Jira. Page Object drift is caught before CI by `/audit-locators`, which verifies every locator against the live pages with the Playwright MCP server.
+4. When CI fails, the agent triages the run (`/triage <run-id>`): it reads the run with the GitHub CLI, separates test problems from application problems, and, if it is an application problem, drafts the defect (`/defect`) or bug (`/bug`) ready to paste into Jira. For failures on `main`, the **Test doctor** workflow does this automatically: it heals verified locator drift and opens a pull request, and reports anything else as an issue. Page Object drift is caught before CI by `/audit-locators`, which verifies every locator against the live pages with the Playwright MCP server.
 
 Principles enforced across the guidance: proposal before generation, never invent behavior, data, locators, or Jira keys, mark AI-inferred content as `[AI GENERATED]`, and keep each rule in one place.
 

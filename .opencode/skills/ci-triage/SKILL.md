@@ -27,6 +27,31 @@ The GitHub CLI is read-only for the agent: `opencode.json` denies reruns, cancel
    - Infrastructure problem → describe the root cause and the concrete fix.
 6. **Flakiness.** CI retries once; a test that passes on retry is reported flaky. Name flaky tests explicitly and propose the anti-flakiness fix (deterministic waits, independent data); do not present the run as clean.
 
+## Healing (automated test doctor)
+
+When the triage runs inside the `test-doctor` workflow (`.github/workflows/test-doctor.yml`), a `healed` classification opens the pull request path. The healing rules:
+
+- Heal **only locator drift**: an element moved, was renamed, or its accessible name changed, while the behavior the scenario asserts is unchanged. Never heal changed expectations, scenario texts, or step wording: those are behavior changes and take the issue path.
+- Follow the `locator-audit` skill to verify every replacement locator against the live page before writing it (read-only `playwright` MCP server, accessibility snapshot; an ambiguous match is a failure, not a heal).
+- Update `.opencode/context/app-reference.md` in the same heal when a UI text the Page Objects rely on changed, recording the discrepancy.
+- Never commit, push, or run the test suite: the workflow is the orchestrator and does the verification, the commit, and the pull request.
+
+Write the result to `./doctor-outcome.json`; the workflow reads it:
+
+```json
+{
+  "classification": "healed | behavior-change | infrastructure | inconclusive",
+  "diagnosis": "markdown: per failure or group, classification and evidence, with run id, branch, commit, and result",
+  "changedFiles": ["tests/page-objects/todo-page.ts"],
+  "prTitle": "fix(tests): what drifted and where",
+  "prBody": "markdown: run link, diagnosis, changed locators (old -> new), [AI GENERATED] marks",
+  "issueTitle": "classification summary",
+  "issueBody": "markdown: diagnosis, evidence, next actions, [AI GENERATED] marks"
+}
+```
+
+`prTitle`, `prBody`, and `changedFiles` are required when the classification is `healed`; `issueTitle` and `issueBody` are required otherwise.
+
 ## Writing rules
 
 - English, concise; no emojis.

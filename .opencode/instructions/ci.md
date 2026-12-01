@@ -5,6 +5,17 @@
 - Job `allure-report` (only on `main`, never on pull requests): restores the Allure history from the published site, generates the report, and deploys it to GitHub Pages. The URL is shown in the run summary (environment `github-pages`).
 - CI retries a failed test once (`retries: 1` in `playwright.config.ts`); a test that passes on retry is reported as flaky.
 
+## Test doctor (self-healing)
+
+Workflow `.github/workflows/test-doctor.yml`, workflow **Test doctor**. Triggers: failure of the acceptance suite on the default branch (push, schedule) and manual runs (`workflow_dispatch`, optional failed run id; empty uses the latest failed run).
+
+It runs an OpenCode agent (`opencode run --standalone`, model from the `DOCTOR_MODEL` repository variable, default `anthropic/claude-sonnet-5-5`) that loads the `ci-triage` and `locator-audit` skills: it triages the failed run read-only, heals Page Object **locator drift** verified against the live pages, and writes `doctor-outcome.json`. The agent never commits, pushes, or runs the suite; the workflow is the orchestrator:
+
+- Classification `healed`: the workflow verifies the heal (`npm run check:conventions`, typecheck, and the full acceptance suite) and, only if green, commits to `heal/run-<id>` and opens a pull request for review. The PR body carries the diagnosis and `[AI GENERATED]` marks.
+- Behavior change, infrastructure, inconclusive, or a heal that fails verification: an issue labeled `test-doctor` with the diagnosis.
+
+Setup: the `ANTHROPIC_API_KEY` secret (or the key of whatever provider `DOCTOR_MODEL` points to). A pull request opened with the default `GITHUB_TOKEN` does not trigger its own CI run; the doctor's in-job verification is the gate, and the suite runs again after the merge.
+
 ## Reading results (read-only)
 
 The agent reads CI with the GitHub CLI (`gh`), already authenticated by the user. Never re-run, cancel, trigger, or reconfigure workflows, and never read or change secrets or variables; `opencode.json` denies those commands.

@@ -1,0 +1,139 @@
+name: Test doctor
+
+# Self-healing: when the acceptance suite fails on the default branch, an
+# OpenCode agent triages the run (ci-triage skill). If every failure is
+# locator drift on the live pages, it heals the Page Objects (locator-audit
+# skill, verified against the live pages), the workflow re-runs the whole
+# verification, and opens a pull request with the fix. Behavior changes,
+# infrastructure problems, and inconclusive cases become issues.
+
+on:
+  workflow_run:
+    workflows: [E2E acceptance tests]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      run-id:
+        description: 'Failed run id to triage. Empty uses the latest failed run.'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: test-doctor
+  cancel-in-progress: false
+
+jobs:
+  doctor:
+    # Failures on the default branch only (push, schedule, manual runs);
+    # pull request failures are reviewed by their author.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'failure' &&
+       github.event.workflow_run.head_branch == github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      RUN_ID: ${{ github.event.workflow_run.id || inputs.run-id }}
+    steps:
+      - name: Checkout the failed revision
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.ref }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium
+
+      # The agent triages and heals files only: it never commits, pushes, or
+      # runs the suite (the repo permissions deny those). The workflow below
+      # is the orchestrator: it verifies, commits, and publishes.
+      - name: Triage and heal with the agent
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          npm install --global @opencode/cli
+          opencode run --standalone --archived --auto \
+            --model "${{ vars.DOCTOR_MODEL || 'anthropic/claude-sonnet-5-5' }}" \
+            "The E2E acceptance workflow run $RUN_ID failed. Follow the ci-triage skill to triage it; gh is authenticated read-only through GH_TOKEN. If and only if every failure is locator drift on a live page, heal the Page Objects following the locator-audit skill: verify every replacement locator against the live page with the playwright MCP server before writing it, update app-reference.md when a UI text changed, never change expectations, scenario texts, or step wording, and never commit, push, or run the test suite. Whatever the outcome, write ./doctor-outcome.json following the contract in the ci-triage skill: classification healed, behavior-change, infrastructure, or inconclusive. With healed, include prTitle, prBody (markdown with the run link and [AI GENERATED] marks on inferred parts), and the changed files. Otherwise include issueTitle and issueBody with the full diagnosis, evidence, and [AI GENERATED] marks."
+
+      - name: Read the doctor outcome
+        id: outcome
+        run: |
+          CLASSIFICATION=$(node -p "require('./doctor-outcome.json').classification")
+          echo "classification=$CLASSIFICATION" >> "$GITHUB_OUTPUT"
+          echo "$CLASSIFICATION" | grep -Eq '^(healed|behavior-change|infrastructure|inconclusive)$'
+
+      # The verification gate: a heal only reaches a pull request after the
+      # deterministic checks, the typecheck, and the full suite pass on it.
+      - name: Verify the heal
+        id: verify
+        if: steps.outcome.outputs.classification == 'healed'
+        continue-on-error: true
+        run: |
+          npm run check:conventions
+          npm run typecheck
+          npm run test:acceptance
+
+      - name: Ensure the test-doctor label exists
+        if: steps.outcome.outputs.classification != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh label create test-doctor --color BFD4F2 --description 'Automated test doctor output' 2>/dev/null || true
+
+      - name: Open a pull request with the verified heal
+        if: steps.outcome.outputs.classification == 'healed' && steps.verify.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          BRANCH="heal/run-$RUN_ID"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$BRANCH"
+          git add -A
+          git commit -m "$(node -p "require('./doctor-outcome.json').prTitle")"
+          git push origin "$BRANCH"
+          node -p "require('./doctor-outcome.json').prBody" > doctor-body.md
+          gh pr create --base main --head "$BRANCH" \
+            --title "$(node -p "require('./doctor-outcome.json').prTitle")" \
+            --body-file doctor-body.md
+
+      - name: Open an issue when the heal could not be verified
+        if: steps.outcome.outputs.classification == 'healed' && steps.verify.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node -p "require('./doctor-outcome.json').prBody" > doctor-body.md
+          echo >> doctor-body.md
+          echo '**The heal did not pass the doctor verification (conventions, typecheck, acceptance suite). Review before applying anything.**' >> doctor-body.md
+          gh issue create \
+            --title "$(node -p "require('./doctor-outcome.json').prTitle")" \
+            --body-file doctor-body.md \
+            --label test-doctor
+
+      - name: Open an issue with the diagnosis
+        if: >-
+          steps.outcome.outputs.classification == 'behavior-change' ||
+          steps.outcome.outputs.classification == 'infrastructure' ||
+          steps.outcome.outputs.classification == 'inconclusive'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node -p "require('./doctor-outcome.json').issueBody" > doctor-body.md
+          gh issue create \
+            --title "$(node -p "require('./doctor-outcome.json').issueTitle")" \
+            --body-file doctor-body.md \
+            --label test-doctor
