@@ -11,7 +11,7 @@ export class TodoPage {
     this.newTodoInput = page.getByPlaceholder('What needs to be done?');
     this.todoItems = page.getByTestId('todo-item');
     this.todoTitles = page.getByTestId('todo-title');
-    this.todoCount = page.getByTestId('todo-counter');
+    this.todoCount = page.getByTestId('todo-count');
   }
 
   async open() {
