@@ -5,7 +5,7 @@ import path from 'node:path';
 
 // Locally, optional overrides come from .env; in CI they come from the workflow environment.
 if (!process.env.CI) {
-  dotenv.config({ path: path.resolve(__dirname, '.env') });
+  dotenv.config({ path: path.resolve(__dirname, '.env'), quiet: true });
 }
 
 const IS_CI = !!process.env.CI;

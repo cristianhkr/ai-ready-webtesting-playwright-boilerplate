@@ -1,6 +1,6 @@
 # Playwright BDD showcase
 
-![E2E acceptance tests](https://github.com/<owner>/<repo>/actions/workflows/e2e.yml/badge.svg)
+![E2E acceptance tests](https://github.com/cristianhkr/ai-ready-webtesting-playwright-boilerplate/actions/workflows/e2e.yml/badge.svg)
 
 E2E test repository that shows how I work with **Playwright + Cucumber (playwright-bdd) + TypeScript**, **Allure**, **GitHub Actions**, and an **AI coding agent** ([OpenCode](https://opencode.ai)) guided by repository instructions, skills, and guardrails.
 
