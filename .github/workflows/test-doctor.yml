@@ -103,7 +103,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -b "$BRANCH"
-          git add -A
+          git add -A -- ':!doctor-outcome.json' ':!doctor-body.md'
           git commit -m "$(node -p "require('./doctor-outcome.json').prTitle")"
           git push origin "$BRANCH"
           node -p "require('./doctor-outcome.json').prBody" > doctor-body.md
