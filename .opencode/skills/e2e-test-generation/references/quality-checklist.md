@@ -24,6 +24,7 @@ Verification list: every item must pass before writing files and again after wri
 - [ ] First parameter is the object-destructuring fixture argument.
 - [ ] Existing steps reused/composed first; new steps generic.
 - [ ] Assertions use `expect`; `expect.soft` with descriptive messages for multi-field checks.
+- [ ] Every `Then` asserts with `expect` the user-visible behavior its scenario name declares it verifies (evidence steps exempt); no tautological assertions.
 
 ## Page Objects
 - [ ] Existing classes and methods reused first; new methods intention-revealing.

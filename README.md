@@ -22,6 +22,7 @@ Jira keys such as `DEMO-101` are fictitious and only illustrate the traceability
 | Design pattern | Page Object Model |
 | Reports | Allure (published to GitHub Pages with history), Playwright HTML report (CI artifact) |
 | Evidence | Screenshots with a metadata footer (scenario, step number, CI run, commit) |
+| Deterministic conventions layer | `scripts/check-test-conventions.mjs` (CI + pre-commit) |
 | CI | GitHub Actions |
 | AI agent | OpenCode with `AGENTS.md`, instructions, skills, commands, MCP servers, and permissions |
 
@@ -40,6 +41,7 @@ Jira keys such as `DEMO-101` are fictitious and only illustrate the traceability
 ├── opencode.json                      # Agent config: instructions, MCP servers, permissions
 ├── playwright.config.ts               # Playwright + playwright-bdd config, reporters
 ├── bdd-global-setup.ts / bddgen.ts    # Generates the specs from the feature files before each run
+├── scripts/check-test-conventions.mjs # Deterministic layer over the test conventions (CI + pre-commit)
 └── tests/
     ├── acceptance/
     │   ├── features/                  # Gherkin feature files, one per functional area
@@ -68,6 +70,7 @@ npm run test:acceptance -- --grep "@formal"      # formal tests only
 npm run test:acceptance -- --grep "@todoManagement"
 npm run test:acceptance -- --headed              # see the browser
 npm run typecheck                                # static check
+npm run check:conventions                        # deterministic test-convention checks
 ```
 
 `playwright test` generates the specs from the feature files automatically (global setup), so `npx bddgen` is not needed first.
@@ -95,7 +98,7 @@ Failed scenarios keep a trace, a video, and a screenshot. Formal scenarios attac
 Workflow `.github/workflows/e2e.yml`:
 
 - **Triggers:** push to `main`, pull requests, Mondays at 06:00 UTC (weekly schedule), and manual runs with an optional `grep` tag expression.
-- **Job `test`:** `npm ci`, Chromium install, type check, acceptance tests, upload of the Playwright HTML report and the Allure results. Reports are uploaded even when tests fail; the job fails at the end if any test failed.
+- **Job `test`:** `npm ci`, Chromium install, type check, test-convention checks, acceptance tests, upload of the Playwright HTML report and the Allure results. Reports are uploaded even when tests fail; the job fails at the end if any test failed.
 - **Job `allure-report`:** only on `main`. Restores the previous Allure history from GitHub Pages, generates the report with CI executor info, and deploys it.
 
 One-time setup in the GitHub repository: **Settings → Pages → Build and deployment → Source: GitHub Actions**. The report is then available at `https://<owner>.github.io/<repo>/`.

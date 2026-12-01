@@ -44,7 +44,7 @@ Never invent behavior, business rules, data, locators, Jira keys, or root causes
 - All acceptance tests: `npm run test:acceptance`
 - By tag: `npm run test:acceptance -- --grep "@<tag>"`
 - Formal only: `npm run test:acceptance -- --grep "@formal"`
-- Static checks: `npm run typecheck`, `npx bddgen`
+- Static checks: `npm run typecheck`, `npm run check:conventions`, `npx bddgen`
 
 Agents do not run the test suite unless the user explicitly asks; generation is file-writing only. `opencode.json` asks for approval before `npm run test*` and `npx playwright test*`.
 

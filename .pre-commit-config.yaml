@@ -3,3 +3,11 @@ repos:
     rev: v8.16.1
     hooks:
       - id: gitleaks
+  - repo: local
+    hooks:
+      - id: check-test-conventions
+        name: check test conventions
+        entry: npm run check:conventions
+        language: system
+        pass_filenames: false
+        files: ^(tests/|scripts/)

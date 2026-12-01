@@ -7,6 +7,7 @@
     "delete-results": "rimraf test-results",
     "bddgen": "bddgen",
     "typecheck": "tsc --noEmit",
+    "check:conventions": "node scripts/check-test-conventions.mjs",
     "test:acceptance": "playwright test",
     "allure:generate": "allure generate test-results/reports/allure-results -o test-results/reports/allure-html --clean",
     "allure:open": "allure open test-results/reports/allure-html"

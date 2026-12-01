@@ -56,6 +56,7 @@ Assertions:
 - Use `expect` from `@playwright/test`, preferring web-first assertions (`toBeVisible`, `toHaveText`, `toHaveCount`, `toBeChecked`, `toHaveURL`, ...).
 - Use `expect.soft(actual, 'descriptive message')` when validating several independent fields so every mismatch is reported.
 - Ambiguous assertions carry a message with the expected value and context.
+- Assertions are the core of this testing strategy: a scenario is only as strong as what its assertions prove. Every `Then` step must assert with `expect` the user-visible behavior that the scenario name declares it verifies — not something else, and not a tautology (re-checking input data that the system never transformed). Evidence steps (`User captures screenshot evidence ...`) are the only exempt `Then` registrations. Enforced by `npm run check:conventions`.
 
 ## 4. Page Objects
 
@@ -112,3 +113,5 @@ Locators, in priority order:
 - Inline selectors in steps.
 - Absolute XPath, generic classes, or positional selectors (`:nth-child(3)`) when a stable alternative exists.
 - Duplicate steps, methods, classes, or selectors that already exist.
+
+The mechanically checkable rules of this section and the Then-must-assert rule of section 3 are enforced by `npm run check:conventions` (`scripts/check-test-conventions.mjs`), which runs in CI and pre-commit. The remaining rules (locator priority, wording reuse, assertion quality beyond asserting at all, classification against Jira) are enforced in review.
