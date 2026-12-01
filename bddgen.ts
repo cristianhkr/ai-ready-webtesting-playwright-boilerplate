@@ -3,9 +3,24 @@ import path from 'node:path';
 
 const generatedConfigs = new Set<string>();
 
+interface PlaywrightBddPackageJson {
+  bin?: string | { bddgen?: string };
+}
+
 function resolveBddGenScript() {
   try {
-    return require.resolve('playwright-bdd/dist/cli/index.js', { paths: [__dirname] });
+    // playwright-bdd >= 9 restricts subpath imports via "exports", so the CLI
+    // cannot be resolved by its dist path. Resolve the package through the
+    // exported package.json and read the CLI location from its "bin" entry.
+    const packageJsonPath = require.resolve('playwright-bdd/package.json', { paths: [__dirname] });
+    const packageJson = require(packageJsonPath) as PlaywrightBddPackageJson;
+    const bin = typeof packageJson.bin === 'string' ? packageJson.bin : packageJson.bin?.bddgen;
+
+    if (!bin) {
+      throw new Error('playwright-bdd does not declare a bddgen bin entry.');
+    }
+
+    return path.join(path.dirname(packageJsonPath), bin);
   } catch (error) {
     throw new Error('bddgen binary not found. Install dependencies before running tests.', {
       cause: error,
