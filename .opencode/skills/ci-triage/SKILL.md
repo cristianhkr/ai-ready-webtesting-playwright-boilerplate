@@ -34,7 +34,7 @@ When the triage runs inside the `test-doctor` workflow (`.github/workflows/test-
 - Heal **only locator drift**: an element moved, was renamed, or its accessible name changed, while the behavior the scenario asserts is unchanged. Never heal changed expectations, scenario texts, or step wording: those are behavior changes and take the issue path.
 - Follow the `locator-audit` skill to verify every replacement locator against the live page before writing it (read-only `playwright` MCP server, accessibility snapshot; an ambiguous match is a failure, not a heal).
 - Update `.opencode/context/app-reference.md` in the same heal when a UI text the Page Objects rely on changed, recording the discrepancy.
-- Never commit, push, or run the test suite: the workflow is the orchestrator and does the verification, the commit, and the pull request.
+- Never commit, push, or run the test suite: the workflow is the orchestrator and does the verification, the commit, and the pull request. Your token is read-only, and a heal that changes any file other than the Page Objects (`tests/page-objects/`) and `app-reference.md` fails verification.
 
 Write the result to `./doctor-outcome.json`; the workflow reads it:
 

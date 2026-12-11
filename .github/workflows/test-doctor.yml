@@ -19,9 +19,7 @@ on:
         default: ''
 
 permissions:
-  contents: write
-  pull-requests: write
-  issues: write
+  contents: read
 
 concurrency:
   group: test-doctor
@@ -37,8 +35,17 @@ jobs:
        github.event.workflow_run.head_branch == github.event.repository.default_branch)
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # The agent runs with a read-only token: it can read runs, logs, and
+    # artifacts, but cannot push, open pull requests, or open issues. The
+    # publish job below holds the write permissions and runs no agent.
+    permissions:
+      contents: read
+      actions: read
     env:
       RUN_ID: ${{ github.event.workflow_run.id || inputs.run-id }}
+    outputs:
+      classification: ${{ steps.outcome.outputs.classification }}
+      verify: ${{ steps.verify.outcome }}
     steps:
       - name: Checkout the failed revision
         uses: actions/checkout@v7
@@ -58,8 +65,9 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       # The agent triages and heals files only: it never commits, pushes, or
-      # runs the suite (the repo permissions deny those). The workflow below
-      # is the orchestrator: it verifies, commits, and publishes.
+      # runs the suite. Its token is read-only, so those limits do not rely
+      # on the prompt alone. The workflow is the orchestrator: it verifies,
+      # and the publish job commits and publishes.
       - name: Triage and heal with the agent
         env:
           GH_TOKEN: ${{ github.token }}
@@ -73,29 +81,91 @@ jobs:
       - name: Read the doctor outcome
         id: outcome
         run: |
+          # Publish nothing from an incomplete outcome: check the classification
+          # and the fields the publish job reads before exposing it.
+          node -e "
+            const o = require('./doctor-outcome.json');
+            const ok = ['healed', 'behavior-change', 'infrastructure', 'inconclusive'];
+            if (!ok.includes(o.classification)) throw new Error('invalid classification: ' + o.classification);
+            const need = o.classification === 'healed' ? ['prTitle', 'prBody', 'changedFiles'] : ['issueTitle', 'issueBody'];
+            const missing = need.filter((k) => !o[k] || (Array.isArray(o[k]) && o[k].length === 0));
+            if (missing.length) throw new Error('doctor-outcome.json is missing: ' + missing.join(', '));
+          "
           CLASSIFICATION=$(node -p "require('./doctor-outcome.json').classification")
           echo "classification=$CLASSIFICATION" >> "$GITHUB_OUTPUT"
-          echo "$CLASSIFICATION" | grep -Eq '^(healed|behavior-change|infrastructure|inconclusive)$'
 
       # The verification gate: a heal only reaches a pull request after the
-      # deterministic checks, the typecheck, and the full suite pass on it.
+      # scope check, the deterministic checks, the typecheck, and the full
+      # suite pass on it. A heal may touch Page Objects and app-reference.md
+      # only; anything else is a behavior change and takes the issue path.
       - name: Verify the heal
         id: verify
         if: steps.outcome.outputs.classification == 'healed'
         continue-on-error: true
         run: |
+          git add -A -- ':!doctor-outcome.json'
+          OUT_OF_SCOPE=$(git diff --cached --name-only | grep -Ev '^(tests/page-objects/[^/]+\.ts|\.opencode/context/app-reference\.md)$' || true)
+          if [ -n "$OUT_OF_SCOPE" ]; then
+            echo "::error::The heal changed files outside the locator-drift scope:"
+            echo "$OUT_OF_SCOPE"
+            exit 1
+          fi
+          git reset -q
           npm run check:conventions
           npm run typecheck
           npm run test:acceptance
 
-      - name: Ensure the test-doctor label exists
+      # Hand the heal and the outcome to the publish job.
+      - name: Package the heal
+        if: steps.outcome.outputs.classification == 'healed'
+        run: |
+          git add -A -- ':!doctor-outcome.json'
+          git diff --cached --binary > doctor.patch
+
+      - name: Upload the doctor outcome
         if: steps.outcome.outputs.classification != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: doctor-outcome
+          path: |
+            doctor-outcome.json
+            doctor.patch
+          retention-days: 14
+          if-no-files-found: ignore
+
+  publish:
+    needs: doctor
+    # Runs whenever the doctor job ran, so a run that ends without a valid
+    # outcome (agent error, refusal, timeout) is reported instead of lost.
+    if: always() && needs.doctor.result != 'skipped'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+    env:
+      RUN_ID: ${{ github.event.workflow_run.id || inputs.run-id }}
+    steps:
+      - name: Checkout the failed revision
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.ref }}
+
+      - name: Download the doctor outcome
+        if: needs.doctor.outputs.classification != ''
+        uses: actions/download-artifact@v8
+        with:
+          name: doctor-outcome
+          path: doctor
+
+      - name: Ensure the test-doctor label exists
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh label create test-doctor --color BFD4F2 --description 'Automated test doctor output' 2>/dev/null || true
 
       - name: Open a pull request with the verified heal
-        if: steps.outcome.outputs.classification == 'healed' && steps.verify.outcome == 'success'
+        if: needs.doctor.outputs.classification == 'healed' && needs.doctor.outputs.verify == 'success'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -103,37 +173,49 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -b "$BRANCH"
-          git add -A -- ':!doctor-outcome.json' ':!doctor-body.md'
-          git commit -m "$(node -p "require('./doctor-outcome.json').prTitle")"
+          git apply --index doctor/doctor.patch
+          git commit -m "$(node -p "require('./doctor/doctor-outcome.json').prTitle")"
           git push origin "$BRANCH"
-          node -p "require('./doctor-outcome.json').prBody" > doctor-body.md
+          node -p "require('./doctor/doctor-outcome.json').prBody" > doctor-body.md
           gh pr create --base main --head "$BRANCH" \
-            --title "$(node -p "require('./doctor-outcome.json').prTitle")" \
+            --title "$(node -p "require('./doctor/doctor-outcome.json').prTitle")" \
             --body-file doctor-body.md
 
       - name: Open an issue when the heal could not be verified
-        if: steps.outcome.outputs.classification == 'healed' && steps.verify.outcome == 'failure'
+        if: needs.doctor.outputs.classification == 'healed' && needs.doctor.outputs.verify == 'failure'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          node -p "require('./doctor-outcome.json').prBody" > doctor-body.md
+          node -p "require('./doctor/doctor-outcome.json').prBody" > doctor-body.md
           echo >> doctor-body.md
-          echo '**The heal did not pass the doctor verification (conventions, typecheck, acceptance suite). Review before applying anything.**' >> doctor-body.md
+          echo '**The heal did not pass the doctor verification (locator-drift scope, conventions, typecheck, acceptance suite). Review before applying anything.**' >> doctor-body.md
           gh issue create \
-            --title "$(node -p "require('./doctor-outcome.json').prTitle")" \
+            --title "$(node -p "require('./doctor/doctor-outcome.json').prTitle")" \
             --body-file doctor-body.md \
             --label test-doctor
 
       - name: Open an issue with the diagnosis
         if: >-
-          steps.outcome.outputs.classification == 'behavior-change' ||
-          steps.outcome.outputs.classification == 'infrastructure' ||
-          steps.outcome.outputs.classification == 'inconclusive'
+          needs.doctor.outputs.classification == 'behavior-change' ||
+          needs.doctor.outputs.classification == 'infrastructure' ||
+          needs.doctor.outputs.classification == 'inconclusive'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          node -p "require('./doctor-outcome.json').issueBody" > doctor-body.md
+          node -p "require('./doctor/doctor-outcome.json').issueBody" > doctor-body.md
           gh issue create \
-            --title "$(node -p "require('./doctor-outcome.json').issueTitle")" \
+            --title "$(node -p "require('./doctor/doctor-outcome.json').issueTitle")" \
             --body-file doctor-body.md \
+            --label test-doctor
+
+      - name: Open an issue when the doctor produced no valid outcome
+        if: needs.doctor.outputs.classification == ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DOCTOR_RESULT: ${{ needs.doctor.result }}
+          DOCTOR_RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh issue create \
+            --title "Test doctor produced no outcome for run $RUN_ID" \
+            --body "The doctor job ended as $DOCTOR_RESULT without a valid doctor-outcome.json (agent error, refusal, timeout, or incomplete outcome). Nothing was healed. Doctor run: $DOCTOR_RUN" \
             --label test-doctor
