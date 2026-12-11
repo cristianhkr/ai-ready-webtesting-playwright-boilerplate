@@ -1,6 +1,6 @@
 ---
 name: ci-triage
-description: Triage a failed or flaky run of the E2E workflow with the GitHub CLI (read-only), classify each failure as a test problem, an infrastructure problem, or an application problem with evidence, and route application problems to the jira-defect or jira-bug skill for drafting. Proposal-first: no fix is written without approval.
+description: Triage a failed or flaky run of the E2E workflow with the GitHub CLI (read-only), classify each failure as a test problem, an infrastructure problem, or an application problem with evidence, and route application problems to the jira-defect or jira-bug skill for drafting. Proposal-first: no fix is written without approval, except the locator-drift heal of the test-doctor workflow.
 ---
 
 # CI triage (failed or flaky E2E run)
@@ -17,12 +17,12 @@ The GitHub CLI is read-only for the agent: `opencode.json` denies reruns, cancel
 2. **Read the failures.** `gh run view <id> --log-failed` first; download the artifacts (Playwright HTML report, Allure results) to a temporary folder only if the logs are not enough. Never download into the repository.
 3. **Group.** Failures that repeat across runs and failures sharing the same error signature usually have a common cause: group them and triage per group, not per test.
 4. **Classify each failure/group**, with evidence in this order of preference:
-   - The failing step definition and Page Object in this repository (most failures are test problems; a ~1-second run means a startup error, not test failures).
+   - The failing step definition and Page Object in this repository (the sites are third-party demos that change without notice, so check the test side first; a ~1-second run means a startup error, not test failures).
    - The failure message and stack trace from the log.
    - The live page, inspected read-only with the `playwright` MCP server, when a site change is plausible.
    If the evidence is inconclusive, say so and ask; never guess the classification.
 5. **Report** per failure/group: classification, evidence, and the next action:
-   - Test problem → propose the fix as a diff; write nothing until the user approves.
+   - Test problem → propose the fix as a diff; write nothing until the user approves (inside the test-doctor workflow, see Healing).
    - Application problem → draft through `jira-defect` (found before production, while testing a story) or `jira-bug` (found in production), following those skills' workflows and `[AI GENERATED]` marks.
    - Infrastructure problem → describe the root cause and the concrete fix.
 6. **Flakiness.** CI retries once; a test that passes on retry is reported flaky. Name flaky tests explicitly and propose the anti-flakiness fix (deterministic waits, independent data); do not present the run as clean.
@@ -57,4 +57,4 @@ Write the result to `./doctor-outcome.json`; the workflow reads it:
 - English, concise; no emojis.
 - Always state run id, branch, commit, and result.
 - Never claim an issue exists in Jira; the deliverable is a draft the user pastes.
-- No fix is written without approval.
+- Outside the test-doctor workflow, no fix is written without the user's approval. Inside it, only the locator-drift heal described under Healing is written; the workflow's verification and the pull-request review are the approval.

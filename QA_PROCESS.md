@@ -84,7 +84,7 @@ The repository ships OpenCode guidance, organised by when it is needed:
 | Core rules | `AGENTS.md` | Always |
 | Shared context and code conventions | `.opencode/instructions/` (`app-domain.md`, `qa-process.md`, `jira.md`, `ci.md`, `test-conventions.md`), listed in `opencode.json` | Always |
 | Detailed reference | `.opencode/context/app-reference.md` (UI texts, URLs, locators, known discrepancies) | On demand |
-| Task workflows | `.opencode/skills/` (`test-design`, `e2e-test-generation`, `jira-defect`, `jira-bug`), with examples and checklists in `references/` | On demand |
+| Task workflows | `.opencode/skills/` (`test-design`, `e2e-test-generation`, `ci-triage`, `locator-audit`, `jira-defect`, `jira-bug`), with examples and checklists in `references/` | On demand |
 | Shortcuts | `.opencode/commands/` | When invoked |
 | Tools | MCP servers in `opencode.json`: `playwright` (browser to inspect pages and confirm locators) and `jira` (read-only, disabled by default) | When enabled |
 | Guardrails | `permissions` in `opencode.json` (no push, read-only CI, no secrets, approval before running tests) | Always enforced |
@@ -95,6 +95,8 @@ Commands:
 |---------|---------|
 | `/design-tests <STORY-KEY>` | Design tests from a Story and its risks |
 | `/generate-tests <input>` | Propose and generate automated scenarios |
+| `/triage <run-id>` | Triage a failed or flaky CI run |
+| `/audit-locators [app]` | Audit Page Object locators against the live apps |
 | `/defect <STORY-KEY> <description>` | Draft a defect |
 | `/bug <description>` | Draft a production bug |
 

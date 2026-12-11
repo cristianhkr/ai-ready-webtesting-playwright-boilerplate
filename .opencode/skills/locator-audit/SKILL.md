@@ -1,6 +1,6 @@
 ---
 name: locator-audit
-description: Audit the Page Object locators of this repository against the live applications with the playwright MCP server (read-only accessibility snapshots), report drifted, broken, or ambiguous locators with evidence, and propose fixes. Proposal-first: no files are written without approval.
+description: Audit the Page Object locators of this repository against the live applications with the playwright MCP server (read-only accessibility snapshots), report drifted, broken, or ambiguous locators with evidence, and propose fixes. Proposal-first: no files are written without approval, except the locator-drift heal of the test-doctor workflow.
 ---
 
 # Locator audit (Page Objects vs live pages)
@@ -23,5 +23,5 @@ The `playwright` MCP server is used read-only: navigate and inspect; never submi
 ## Writing rules
 
 - English, concise; no emojis.
-- The audit itself is read-only; fixes are written only after the user approves them.
+- The audit itself is read-only; fixes are written only after the user approves them. Inside the test-doctor workflow, the locator-drift heal of the `ci-triage` skill (Healing) is written without that approval; the workflow's verification and the pull-request review are the approval.
 - Report locators verified per app and the date, so the next audit knows its baseline.

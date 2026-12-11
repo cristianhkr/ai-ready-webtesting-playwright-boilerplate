@@ -1,6 +1,6 @@
-# Quality checklist (pre-write and post-write)
+# Quality checklist (pre-write)
 
-Verification list: every item must pass before writing files and again after writing them. It only checks; the rules and their rationale live in `.opencode/instructions/test-conventions.md`.
+Verification list: every item must pass before writing files. It only checks; the rules and their rationale live in `.opencode/instructions/test-conventions.md`.
 
 ## Traceability and classification
 - [ ] Informal scenarios are named `Verify ...` and carry no Jira ID.
