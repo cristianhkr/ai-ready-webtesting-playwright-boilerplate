@@ -7,7 +7,7 @@
 
 ## Test doctor (self-healing)
 
-Workflow `.github/workflows/test-doctor.yml`, workflow **Test doctor**. Triggers: failure of the acceptance suite on the default branch (push, schedule) and manual runs (`workflow_dispatch`, optional failed run id; empty uses the latest failed run).
+Workflow `.github/workflows/test-doctor.yml`, workflow **Test doctor**. Triggers: failure of the acceptance suite on the default branch (push, schedule) and manual runs (`workflow_dispatch`, optional failed run id; empty uses the latest failed run). Every run checks out the revision of the failed run, not the current default branch.
 
 It runs an OpenCode agent (`opencode run --standalone`, model from the `DOCTOR_MODEL` repository variable, default `opencode-go/glm-5.3`) that loads the `ci-triage` and `locator-audit` skills: it triages the failed run read-only, heals Page Object **locator drift** verified against the live pages, and writes `doctor-outcome.json`. The agent never commits, pushes, or runs the suite, and its job has a read-only token; the workflow is the orchestrator, and a separate publish job, which runs no agent, holds the write permissions:
 

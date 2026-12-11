@@ -44,13 +44,31 @@ jobs:
     env:
       RUN_ID: ${{ github.event.workflow_run.id || inputs.run-id }}
     outputs:
+      run-id: ${{ steps.failed.outputs.run-id }}
+      sha: ${{ steps.failed.outputs.sha }}
       classification: ${{ steps.outcome.outputs.classification }}
       verify: ${{ steps.verify.outcome }}
     steps:
+      # Manual runs triage an older failure: check out the revision that
+      # failed, not the current default branch, so the agent and the
+      # verification see the code the failure came from.
+      - name: Resolve the failed run
+        id: failed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -z "$RUN_ID" ]; then
+            RUN_ID=$(gh run list -R "$GITHUB_REPOSITORY" --workflow "E2E acceptance tests" --status failure --limit 1 --json databaseId --jq '.[0].databaseId')
+          fi
+          SHA=$(gh run view "$RUN_ID" -R "$GITHUB_REPOSITORY" --json headSha --jq .headSha)
+          echo "RUN_ID=$RUN_ID" >> "$GITHUB_ENV"
+          echo "run-id=$RUN_ID" >> "$GITHUB_OUTPUT"
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+
       - name: Checkout the failed revision
         uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.workflow_run.head_sha || github.ref }}
+          ref: ${{ steps.failed.outputs.sha }}
 
       - name: Set up Node.js
         uses: actions/setup-node@v7
@@ -145,12 +163,12 @@ jobs:
       pull-requests: write
       issues: write
     env:
-      RUN_ID: ${{ github.event.workflow_run.id || inputs.run-id }}
+      RUN_ID: ${{ needs.doctor.outputs.run-id || github.event.workflow_run.id || inputs.run-id }}
     steps:
       - name: Checkout the failed revision
         uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.workflow_run.head_sha || github.ref }}
+          ref: ${{ needs.doctor.outputs.sha || github.event.workflow_run.head_sha || github.ref }}
 
       - name: Download the doctor outcome
         if: needs.doctor.outputs.classification != ''
